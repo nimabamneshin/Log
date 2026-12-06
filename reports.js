@@ -1,5 +1,5 @@
 // مرحله ۵: جستجو و تاریخچه، گزارش‌ها، خروجی Excel و PDF/چاپ
-import { registerRoute, addMenu, $, esc, go, toast } from './core.js';
+import { registerRoute, addMenu, $, esc, go, toast, modal } from './core.js';
 import { getAll } from './db.js';
 import { offerFile } from './files.js';
 import { normalizeVin } from './targets.js';
@@ -74,7 +74,7 @@ function sorted(rows) { return rows.slice().sort((a, b) => (F.group ? gkey(a).lo
 const cols = ['شاسی', 'نوع', 'در لیست هدف (فعلی)', 'وضعیت ثبت', 'محل اصلی', 'موقعیت فرعی', 'تاریخ آخرین ثبت', 'ساعت', 'اپراتور', 'توضیحات', 'تعداد ثبت‌ها', 'در لیست هدف هنگام ثبت'];
 const cells = r => [r.vin, tl(r.type), r.inT ? 'بله' : 'خیر', r.reg ? 'ثبت‌شده' : 'ثبت‌نشده', r.loc, r.pos, r.reg ? fmtDate(r.ts) : '', r.reg ? fmtTime(r.ts) : '', r.op, r.notes, r.n, r.atReg == null ? '' : r.atReg ? 'بله' : 'خیر'];
 
-async function exportXlsx(rows, d) {
+async function exportXlsx(rows, d, tag = '') {
   const X = await loadXlsx(); if (!X) return toast('کتابخانهٔ Excel (xlsx.full.min.js) در پروژه نیست.', 5000);
   const g = !!F.group, head = (g ? ['گروه'] : []).concat(cols);
   const aoa = [head, ...sorted(rows).map(r => (g ? [gkey(r)] : []).concat(cells(r)))];
@@ -88,7 +88,7 @@ async function exportXlsx(rows, d) {
   const ws2 = X.utils.aoa_to_sheet(h2); ws2['!cols'] = h2[0].map(() => ({ wch: 18 })); ws2['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: h2.length - 1, c: 8 } }) };
   const wb = X.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] }; X.utils.book_append_sheet(wb, ws, 'گزارش'); X.utils.book_append_sheet(wb, ws3, 'خلاصه'); X.utils.book_append_sheet(wb, ws2, 'تاریخچهٔ کامل');
   const buf = X.write(wb, { type: 'array', bookType: 'xlsx' });
-  await offerFile('گزارش Excel', `bamneshin-report-${new Date().toISOString().slice(0, 10)}.xlsx`, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  await offerFile('گزارش Excel', `bamneshin-report${tag ? '-' + tag : ''}-${new Date().toISOString().slice(0, 10)}.xlsx`, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
 }
 function printReport(rows) {
   let st = document.getElementById('printStyle');
@@ -115,7 +115,7 @@ registerRoute('reports', {
       <label>محل اصلی</label>${sel('loc', L, 'همه')}<label>موقعیت فرعی</label>${sel('pos', P, 'همه')}<label>اپراتور</label>${sel('op', O, 'همه')}
       <label>از تاریخ (مثل ۱۴۰۵/۰۹/۰۱)</label><input id="from"><label>تا تاریخ</label><input id="to">
       <label>گروه‌بندی</label><select id="group"><option value="">بدون</option><option value="type">نوع خودرو</option><option value="loc">محل اصلی</option><option value="pos">موقعیت فرعی</option><option value="op">اپراتور</option></select></details>
-      <div class="row"><button class="btn" id="xl">Excel</button><button class="btn" id="pdf">PDF / چاپ</button></div><div id="cnt" class="muted" style="margin:8px 0"></div><div id="stats"></div><div id="list"></div>`;
+      <div class="row"><button class="btn" id="xl">Excel (انتخاب فهرست)</button><button class="btn" id="pdf">PDF / چاپ</button></div><div id="cnt" class="muted" style="margin:8px 0"></div><div id="stats"></div><div id="list"></div>`;
     const refresh = () => {
       const base = filt(all, true), rows = filt(all, false), cnt = c => base.filter(r => inCat(r, c)).length;
       $('#cats', el).innerHTML = CATS.map(([k, n]) => `<button class="btn ${F.cat === k ? '' : 'sec'}" data-c="${k}">${n} (${toFa(cnt(k))})</button>`).join('');
@@ -132,7 +132,7 @@ registerRoute('reports', {
       $('#list', el).querySelectorAll('[data-v]').forEach(c => c.onclick = () => { curVin = c.dataset.v; go('vehicle'); });
     };
     ['vin', 'type', 'loc', 'pos', 'op', 'from', 'to', 'group'].forEach(k => { $('#' + k, el).oninput = e => { F[k] = e.target.value; refresh(); }; });
-    $('#xl', el).onclick = () => exportXlsx(filt(all, false), d); $('#pdf', el).onclick = () => printReport(filt(all, false));
+    $('#xl', el).onclick = async () => { const k = await askExport(F.cat === 'all' ? 'all' : F.cat); if (!k) return; exportXlsx(pickRows(filt(all, true), k), d, k); }; $('#pdf', el).onclick = () => printReport(filt(all, false));
     refresh();
   }
 });
@@ -169,7 +169,7 @@ registerRoute('lists', {
   render: async el => {
     const d = await loadData(), all = buildRows(d).sort((a, b) => a.vin.localeCompare(b.vin));
     el.innerHTML = `<div id="lc" class="row" style="flex-wrap:wrap"></div><div class="card"><label>جستجوی شاسی (بخشی)</label><input id="lq" class="ltr" autocomplete="off"></div>
-      <button class="btn" id="lx" style="width:100%">Excel هر سه فهرست + خلاصه</button><div id="lcnt" class="muted" style="margin:8px 0"></div><div id="ll"></div>`;
+      <button class="btn" id="lx" style="width:100%">خروجی Excel (انتخاب فهرست)</button><div id="lcnt" class="muted" style="margin:8px 0"></div><div id="ll"></div>`;
     const refresh = () => {
       const q = normalizeVin($('#lq', el).value), base = all.filter(r => !q || r.vin.includes(q)), rows = base.filter(r => inCat(r, LC));
       $('#lc', el).innerHTML = LCATS.map(([k, n]) => `<button class="btn ${LC === k ? '' : 'sec'}" data-c="${k}">${n} (${toFa(base.filter(r => inCat(r, k)).length)})</button>`).join('');
@@ -180,14 +180,24 @@ registerRoute('lists', {
     };
     $('#lq', el).oninput = refresh;
     $('#lx', el).onclick = async () => {
+      const key = await askExport(LC); if (!key) return;
       const X = await loadXlsx(); if (!X) return toast('کتابخانهٔ Excel (xlsx.full.min.js) در پروژه نیست.', 5000);
       const wb = X.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
       const sheet = (name, rs) => { const a = [['ردیف', 'شاسی', 'نوع', 'محل اصلی', 'موقعیت فرعی', 'تاریخ آخرین ثبت', 'ساعت', 'اپراتور'], ...rs.map((r, i) => [i + 1, r.vin, tl(r.type), r.loc, r.pos, r.reg ? fmtDate(r.ts) : '', r.reg ? fmtTime(r.ts) : '', r.op])]; const w = X.utils.aoa_to_sheet(a); w['!cols'] = [{ wch: 6 }, { wch: 24 }, { wch: 10 }, { wch: 22 }, { wch: 22 }, { wch: 14 }, { wch: 8 }, { wch: 22 }]; w['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: a.length - 1, c: 7 } }) }; X.utils.book_append_sheet(wb, w, name); };
-      for (const [k, n] of LCATS) sheet(n, all.filter(r => inCat(r, k)));
-      const w3 = X.utils.aoa_to_sheet(statRows(stats(all))); w3['!cols'] = [{ wch: 36 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 16 }]; X.utils.book_append_sheet(wb, w3, 'خلاصه');
-      await offerFile('فهرست‌ها (Excel)', `bamneshin-lists-${new Date().toISOString().slice(0, 10)}.xlsx`, new Blob([X.write(wb, { type: 'array', bookType: 'xlsx' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const picks = key === 'reg' ? ['tr', 'out'] : key === 'all' ? ['tr', 'out', 'tu'] : [key];
+      for (const c of picks) sheet(LCATS.find(x => x[0] === c)[1], all.filter(r => inCat(r, c)));
+      const w3 = X.utils.aoa_to_sheet(statRows(stats(all.filter(r => picks.some(c => inCat(r, c)))))); w3['!cols'] = [{ wch: 36 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 16 }]; X.utils.book_append_sheet(wb, w3, 'خلاصه');
+      await offerFile('فهرست‌ها (Excel)', `bamneshin-lists-${key}-${new Date().toISOString().slice(0, 10)}.xlsx`, new Blob([X.write(wb, { type: 'array', bookType: 'xlsx' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     };
     refresh();
   }
 });
 addMenu({ label: 'استعلام فهرست‌ها', route: 'lists', admin: true, order: 35 });
+
+// ---------- انتخاب فهرست برای خروجی Excel ----------
+const EXP = [['reg', 'هدف ثبت‌شده + خارج از لیست (ثبت‌شده‌ها، با هم)'], ['tr', 'فقط هدف ثبت‌شده'], ['out', 'فقط خارج از لیست هدف'], ['tu', 'فقط هدف ثبت‌نشده'], ['all', 'همه (هر سه فهرست)']];
+async function askExport(def) {
+  const r = await modal({ title: 'خروجی Excel: کدام فهرست؟', html: `<select id="k">${EXP.map(([v, n]) => `<option value="${v}" ${v === def ? 'selected' : ''}>${n}</option>`).join('')}</select>` });
+  return r.v === 'ok' ? r.vals.k : null;
+}
+function pickRows(rows, k) { return k === 'reg' ? rows.filter(r => r.reg) : k === 'all' ? rows : rows.filter(r => inCat(r, k)); }
