@@ -5,7 +5,7 @@ import { requireAdmin, changePassword } from './auth.js';
 // ---- صفحه‌های پایه (مرحله ۱). مرحله‌های بعد همین نام‌ها را بازنویسی می‌کنند ----
 const soon = n => ({ title: n, render: el => { el.innerHTML = `<div class="card">این بخش در مرحله‌های بعدی ساخته می‌شود.</div>`; } });
 registerRoute('home', {
-  title: 'بام‌نشین | مکان‌یابی خودرو',
+  title: 'ثبت و اسکن خودرو | مکان‌یابی خودرو',
   render: el => { el.innerHTML = `<button class="big" data-go="register">ثبت خودرو</button><button class="big alt" data-go="backup">پشتیبان</button>`;
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go)); }
 });
