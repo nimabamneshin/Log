@@ -26,7 +26,7 @@ async function loadData() {
 // ---------- جستجو و جزئیات ----------
 let curVin = null;
 registerRoute('search', {
-  title: 'جستجو و تاریخچه', admin: true,
+  title: 'جستجو و تاریخچه',
   render: el => {
     el.innerHTML = `<div class="card"><label>بخشی از شمارهٔ شاسی (حداقل ۳ کاراکتر)</label><input id="q" class="ltr" autocomplete="off"></div><div id="res"></div>`;
     const res = $('#res', el); let tm;
@@ -44,7 +44,7 @@ registerRoute('search', {
   }
 });
 registerRoute('vehicle', {
-  title: 'جزئیات خودرو', admin: true,
+  title: 'جزئیات خودرو',
   render: async el => {
     const d = await loadData(), a = d.hist.get(curVin) || [], t = d.tmap.get(curVin), last = a[0];
     const type = last?.vehicleType || t?.vehicleType;
@@ -138,7 +138,7 @@ registerRoute('reports', {
     refresh();
   }
 });
-addMenu({ label: 'جستجو و تاریخچه', route: 'search', admin: true, order: 30 });
+addMenu({ label: 'جستجو و تاریخچه', route: 'search', order: 30 });
 addMenu({ label: 'گزارش‌ها', route: 'reports', admin: true, order: 40 });
 
 // ---------- آمار (بر اساس وضعیت فعلی لیست هدف) ----------

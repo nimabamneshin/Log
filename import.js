@@ -122,7 +122,7 @@ registerRoute('import-operators', {
 
 // ---------- لیست هدف (مدیر) ----------
 registerRoute('targets', {
-  title: 'لیست هدف', admin: true,
+  title: 'لیست هدف',
   render: async el => {
     const ver = await getSetting('target_list_version'), at = await getSetting('target_list_imported_at'), n = (await getAll('targets')).length;
     el.innerHTML = `<div class="card">${ver ? `نسخهٔ فعلی: <b class="ltr">${esc(ver)}</b><br>تعداد خودرو: <b>${n}</b><br><span class="muted">${at ? fmtDateTime(at) : ''}</span>` : 'هنوز لیست هدفی بارگذاری نشده است.'}</div>
@@ -135,5 +135,5 @@ registerRoute('targets', {
     };
   }
 });
-addMenu({ label: 'لیست هدف', route: 'targets', admin: true, order: 15 });
+addMenu({ label: 'لیست هدف', route: 'targets', order: 15 });
 addMenu({ label: 'ورود فایل اپراتورها', route: 'import-operators', admin: true, order: 20 });

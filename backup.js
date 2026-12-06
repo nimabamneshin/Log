@@ -32,7 +32,7 @@ async function restore(o) {
   await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error || new Error('تراکنش لغو شد')); });
 }
 registerRoute('admin-backup', {
-  title: 'پشتیبان‌گیری و بازیابی', admin: true,
+  title: 'پشتیبان‌گیری و بازیابی',
   render: async el => {
     const last = await getSetting('last_backup_at'), snaps = await getSetting('safety_snapshots', []);
     el.innerHTML = `<div class="card"><b>آخرین پشتیبان:</b> ${last ? fmtDateTime(last) : '<b style="color:#C62828">هرگز گرفته نشده</b>'}
@@ -62,11 +62,11 @@ registerRoute('admin-backup', {
     };
   }
 });
-addMenu({ label: 'پشتیبان‌گیری و بازیابی', route: 'admin-backup', admin: true, order: 50 });
+addMenu({ label: 'پشتیبان‌گیری و بازیابی', route: 'admin-backup', order: 50 });
 // یادآور روی صفحهٔ اصلی: اگر ثبتی هست و ۳ روز یا بیشتر پشتیبان نگرفته‌اند
 const homeRender = routes.home?.render;
 if (homeRender) routes.home.render = async el => {
   await homeRender(el);
   const n = (await getAll('movements')).length, last = await getSetting('last_backup_at', 0);
-  if (n && (Date.now() - last) > 3 * 86400000) el.insertAdjacentHTML('beforeend', '<div class="card" style="background:#FFF3E0">چند روز است پشتیبان کامل نگرفته‌اید. از منو (بخش مدیر) «پشتیبان‌گیری و بازیابی» را بزنید.</div>');
+  if (n && (Date.now() - last) > 3 * 86400000) el.insertAdjacentHTML('beforeend', '<div class="card" style="background:#FFF3E0">چند روز است پشتیبان کامل نگرفته‌اید. از منو «پشتیبان‌گیری و بازیابی» را بزنید.</div>');
 };
